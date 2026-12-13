@@ -84,7 +84,7 @@ browser build has not been tried on a physical phone.
   Conversation, hosted providers, synthesis and browser capture are later work.
   See [dictation](how-to/dictate.md).
 
-- **Portable sharing uses a save-and-share fallback.** File > Export, File > Share and
+- **Portable sharing uses a save-and-share fallback.** File > Share and Export and
   Home > Send Page share a reviewed, original-format folder export. Download-enabled
   browser hosts receive a ZIP. Native share sheets and automatic mail attachments are
   not integrated yet on any native platform. No OneNote or PDF writer is advertised.
@@ -142,15 +142,28 @@ browser build has not been tried on a physical phone.
   pictures, attached files or ink is read by the reader that carries those, which does not keep
   its tags yet. Still missing: page dates and importing password-protected sections.
   Underline and equation structure have nowhere to go in the page formats.
+  `notecraft-cli import obsidian VAULT` imports an Obsidian vault into one notebook, with links
+  between pages, pictures and attached files (see [move your notes](how-to/move-your-notes.md)).
+  It is in the window (File, Open, Import Obsidian vault) and on the command line. Files a note
+  names that are not in the vault are listed in `missing-files.txt` in the notebook. Not carried yet: note properties (front
+  matter, including tags and aliases), links to a heading or block inside a page (they go to the
+  page), note embeds (they become links), canvases, and the vault's attachment folder setting
+  (files are found by name instead). The window entry has no automated test; the OneNote one
+  has none either. Its new strings were translated without a fluent review. It was run on one
+  real vault of about 3,000 notes on Linux.
 - **Equations are KaTeX's TeX, not all of LaTeX.** No packages, no chemistry (`\ce`), no TikZ, and
   no visual formula editor. The engine (RaTeX) is young and has one main author; it is pinned to
   one version, and a smaller engine of our own is the fallback. Arabic, Hebrew and Chinese inside
   `\text{}` are drawn in the page's font; how they line up with the maths is judged by eye only.
-- **Code blocks** (issue #898) are coloured by language, with a Copy button in their header.
-  With the caret in one, the language in the header is a menu to change it, Tab indents to the
-  next stop of four spaces or indents every line selected, and Shift+Tab outdents. **Not built:**
-  a switch between wrapping and scrolling long lines, and turning line numbers on or off from
-  the block itself (the numbered kind is chosen when the block is inserted).
+- **Code blocks** (issue #898) are coloured by language, in colours that keep 4.5:1 contrast in
+  every theme, under a header row: the language, a menu that filters as you type and takes any
+  other name, with switches for line numbers and for wrapping long lines (kept for the device;
+  otherwise they scroll sideways, the cut-off edge fading), and Copy, which says it copied. The
+  row follows the page's direction. Numbers, colours and the scroll stay put when the caret
+  arrives. Tab indents to the next stop (two spaces in YAML, JSON and Markdown, four elsewhere)
+  or indents every line selected, Shift+Tab outdents, Enter keeps the indent and Ctrl+Enter, or
+  Down at the end, leaves the block for a line below. Mermaid diagrams have the same header.
+  **Not built:** wrapping chosen per block, and a different indent step per notebook.
 - **Mermaid diagrams are drawn in the page.** The code view shows their source as text, and a diagram kept as a file of its own (`.mmd`) is listed there and is not drawn by the page. Saving the drawn picture beside the page
   is not built, nor are zoom and pan, nor a double click: a single click opens the source. The renderer (`mermaid-rs-renderer`) is young, with one
   main author, and pinned to one version. Large graphs are refused (150 lines), its pie, Gantt and
@@ -211,10 +224,10 @@ browser build has not been tried on a physical phone.
   one weight each and with Simplified Chinese forms for characters the CJK scripts share; a
   Japanese or Korean reader may see a few unfamiliar shapes. Scripts outside these seven still
   draw as boxes.
-- **The Welcome notebook is in sixteen languages, and fifteen are machine translated.**
+- **The Welcome notebook is in seventeen languages, and sixteen are machine translated.**
   `docs/demo/DemoNotebook`, built by `cargo xtask demo` and carried inside the app, appears in an
   empty notebooks folder on the first start and comes back from the File screen. English is the
-  source. The other fifteen (four of them right to left) were translated by an AI model, and each
+  source. The other sixteen (four of them right to left) were translated by an AI model, and each
   translated page says so at its foot and asks for corrections. Every language has the same pages in
   the same order, including the one on the code view.
 - **Most of the interface's translations are unreviewed.** Every interface language has a row
