@@ -58,6 +58,10 @@ env:
 jobs:
   prepare:
     name: Decide, bump and tag
+    # Only the upstream repository has the nightly App, its secrets and the website token. In a
+    # fork the run would fail at the App token step every night, so it skips; every later job
+    # waits on this one's release output and skips with it.
+    if: github.repository == 'AlienTechSoftware/notecraft'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     permissions:
