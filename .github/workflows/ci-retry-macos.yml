@@ -7,14 +7,23 @@ name: CI retry (macOS runner outage)
 #
 # This workflow re-runs the failed jobs of such a run, and only such a run: every job that
 # did not pass must be a cancelled job that never got a runner. A real build, test or lint
-# failure is left alone. It retries at most twice per run, and never re-runs a run that a
-# newer run on the same branch has replaced, since the CI concurrency group would cancel
-# that newer run.
+# failure is left alone. It never re-runs a run that a newer run on the same branch has
+# replaced, since the CI concurrency group would cancel that newer run.
+#
+# It runs in two ways:
+# - When a CI run completes, it retries straight away, at most twice per run (attempt 3).
+# - Every four hours it looks at the latest push run on main. An outage can outlast the two
+#   quick retries: on 2026-12-16 all three attempts of main's CI (run 49808130864) waited for
+#   a macOS runner and were cancelled, so main stayed red, the nightly release gate skipped
+#   the next night, and the coverage backstop filed issue #18, with no test failing. The
+#   sweep keeps retrying such a run, up to attempt 10, until a runner picks the job up.
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  schedule:
+    - cron: "23 */4 * * *"
 
 permissions:
   actions: write
@@ -23,7 +32,9 @@ permissions:
 jobs:
   retry:
     name: retry runner outage
-    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -31,6 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          TRIGGER: ${{ github.event_name }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
@@ -38,6 +50,34 @@ jobs:
           EVENT: ${{ github.event.workflow_run.event }}
         run: |
           set -euo pipefail
+
+          if [[ "$TRIGGER" == schedule ]]; then
+            # The nightly release gate reads the CI check on main's head commit, so look at
+            # the latest push run on main and only when it is for that commit.
+            BRANCH=main
+            EVENT=push
+            run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=$BRANCH&event=$EVENT&per_page=1" \
+              --jq '.workflow_runs[0] // empty | [.id, .run_attempt, .status, (.conclusion // "none"), .head_sha, .workflow_id] | @tsv')
+            if [[ -z "$run" ]]; then
+              echo "No CI push run on $BRANCH; nothing to retry."
+              exit 0
+            fi
+            read -r RUN_ID ATTEMPT status conclusion sha WORKFLOW_ID <<< "$run"
+            head=$(gh api "repos/$REPO/git/ref/heads/$BRANCH" --jq .object.sha)
+            echo "Latest CI run on $BRANCH: $RUN_ID, attempt $ATTEMPT, $status $conclusion, commit $sha."
+            if [[ "$sha" != "$head" ]]; then
+              echo "That run is not for $BRANCH's head ($head); its own CI run will be checked when it completes."
+              exit 0
+            fi
+            if [[ "$status" != completed || "$conclusion" != failure ]]; then
+              echo "Nothing to retry."
+              exit 0
+            fi
+            if (( ATTEMPT >= 10 )); then
+              echo "::warning::Run $RUN_ID has had $ATTEMPT attempts; not retrying it again. Re-run it by hand once macOS runners are back."
+              exit 0
+            fi
+          fi
 
           # Jobs that did not pass, leaving out the CI gate job, which fails because of them.
           not_passed=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
